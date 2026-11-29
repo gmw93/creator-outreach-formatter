@@ -2,9 +2,6 @@
 
 A lightweight, zero-dependency Python web application that turns raw creator `.csv` roster exports and customizable agency templates into ready-to-send brand outreach emails—with optional AI-generated opening hooks powered by Gemini.
 
-## Why I Built This
-In creator partnerships and talent management, teams spend hours manually cleaning exported creator spreadsheets (`@` handles, view counts, niches) and rewriting pitch templates for different creator tiers and corporate sponsors. This tool automates the formatting pipeline while keeping templates editable by non-technical team members.
-
 ## Key Features
 - **Zero Third-Party Dependencies:** Built entirely with Python's standard library (`http.server`, `csv`, `io`, `json`, `urllib.request`, `re`) and semantic vanilla HTML/JavaScript.
 - **Dynamic Agency Templates (`templates.csv`):** Loads outreach tones dynamically via `GET /templates`, allowing managers to add or edit creator pitches and corporate sponsor templates without modifying Python code.
