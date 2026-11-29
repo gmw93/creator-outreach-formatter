@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Creator Outreach Formatter</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; line-height: 1.5; }
+    form div { margin-bottom: 12px; }
+    pre { background: #f4f4f5; padding: 12px; white-space: pre-wrap; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Creator Outreach Formatter</h1>
+    <p>Upload a creator CSV export to generate personalized brand pitch drafts.</p>
+  </header>
+
+  <form id="uploadForm">
+    <div>
+      <label for="csvFile">Creator Roster (.CSV)</label>
+      <input type="file" id="csvFile" accept=".csv" required />
+    </div>
+
+    <div>
+      <label for="tone">Outreach Tone</label>
+      <select id="tone">
+      </select>
+    </div>
+    <div><span>Use AI</span><input type="checkbox" id="useAi"/></div>
+    
+
+    <button type="submit">Generate Drafts</button>
+  </form>
+  <div id="resultsHeader" hidden>
+    <h2 id="draftCount"></h2>
+    <button onclick="downloadAllCSV()">Export Drafts (.CSV)</button>
+  </div>
+  <div id="draftsContainer"></div>
+
+  <script>
+    let currentDrafts = [];
+    async function loadTemplateOptions(){
+        const res = await fetch("/templates");
+        const data = await res.json();
+        console.log("Loaded Templates: ", data);
+        let text = "";
+        for(const i of data){
+            text += `<option value="${i.key}">${i.label}</option>`
+        }
+        document.getElementById("tone").innerHTML = text;
+    }
+    
+
+    document.getElementById("uploadForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fileInput = document.getElementById("csvFile");
+      if (!fileInput.files.length) return;
+
+      const csvText = await fileInput.files[0].text();
+      const toneSelect = document.getElementById("tone")
+      const res = await fetch("/process", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          csv_txt: csvText,
+          tone: toneSelect.options[toneSelect.selectedIndex].text,
+          use_ai: document.getElementById("useAi").checked
+        })
+      });
+      const data = await res.json();
+      currentDrafts = data.drafts || [];
+      document.getElementById("resultsHeader").removeAttribute("hidden");
+      document.getElementById("draftCount").textContent = `${data.count} Personalized Drafts Generated`;
+
+      const container = document.getElementById("draftsContainer");
+      container.innerHTML = currentDrafts.map((dt, idx) => `
+        <div>
+            <div>
+                <div>
+                    <span>${dt.name}</span>
+                    <span>${dt.handle}</span>
+                </div>
+                
+            </div>
+            <div>
+                <span><strong>To:</strong> ${dt.email || "No email"}</span>
+                <button type="button" onclick="copyField(${idx}, this, 'email')">Copy Email</button>
+            </div>
+            <div>
+                <span><strong>Subject: </strong>${dt.subject}</span>
+                <button type="button" onclick="copyField(${idx}, this, 'subject')">Copy Subject</button>
+            </div>
+            <div>
+                <button type="button" onclick="copyField(${idx}, this, 'body')">Copy Body</button>
+                <pre>${dt.body}</pre>
+                
+            </div>
+            <button onclick="copyField(${idx}, this, 'draft')">Copy Draft</button>
+        </div>
+      `).join("");
+    });
+    function copyField (i, btn, data){
+        const dt = currentDrafts[i];
+        if (data == "body"){
+            navigator.clipboard.writeText(`${dt.body}`);
+        }else if(data == "subject"){
+            navigator.clipboard.writeText(`${dt.subject}`);
+        }else if(data == "email"){
+            navigator.clipboard.writeText(`${dt.email}`);
+        }else{
+            navigator.clipboard.writeText(`Subject: ${dt.subject}\n\n${dt.body}`);
+        }
+        const label = data.charAt(0).toUpperCase() + data.slice(1);
+        btn.textContent = "Copied!";
+        setTimeout(() => (btn.textContent = `Copy ${label}`), 1500);
+    }    
+    function downloadAllCSV() {
+      const rows = [["Name", "Handle", "Platform", "Brand", "Subject", "Body"]];
+      currentDrafts.forEach(d => {
+        rows.push([d.name, d.handle, d.platform, d.brand, d.subject, d.body.replace(/\n/g, " ")]);
+      });
+      const csvContent = "data:text/csv;charset=utf-8," + rows.map(r => r.map(v => `"${v}"`).join(",")).join("\n");
+      const link = document.createElement("a");
+      link.setAttribute("href", encodeURI(csvContent));
+      link.setAttribute("download", "formatted_outreach_drafts.csv");
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
+    loadTemplateOptions();
+  </script>
+</body>
+</html>
